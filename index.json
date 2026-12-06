@@ -52,11 +52,11 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1796577747,
+          "publishTimestamp": 1796577797,
           "source": {
             "type": "git",
             "url": "https://github.com/ChauvetDuane/dsh-session-delete",
-            "commit": "ff0f56647a4dd27d8ec31bfeb2ad37df65c12b49"
+            "commit": "799c1d9041433eee7a541a0f5b7b412ce3ecfb8c"
           },
           "engines": {}
         }
