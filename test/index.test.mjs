@@ -175,6 +175,51 @@ test('--repo 覆盖仓库名：仓库还没建时也能先生成', async () => {
   }
 })
 
+test('--commit 允许钉住本地不存在的 commit（网页上传场景）', async () => {
+  const dir = await makeRepo()
+  try {
+    // 一个本地绝对没有的 SHA，模拟「GitHub 网页上传后才知道」的情况。
+    const remote = 'a'.repeat(40)
+    build(dir, ['--commit', remote, '--at', '1700000000'])
+    const version = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8')).plugins[0].versions[0]
+    assert.equal(version.source.commit, remote)
+    assert.equal(version.publishTimestamp, 1700000000)
+
+    // 产物仍然要能过真实解析器。
+    const { parseMarketIndex, marketInstallTarget } = await import(PARSER)
+    const index = parseMarketIndex(JSON.parse(await readFile(join(dir, 'index.json'), 'utf8')), 'https://e/x.json')
+    assert.match(marketInstallTarget(index.plugins[0].name, index.plugins[0].versions[0]).spec, new RegExp(`#${remote}$`))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('--commit 不合法时报错，而不是生成一个坏索引', async () => {
+  const dir = await makeRepo()
+  try {
+    // 短 SHA、大写、非十六进制都必须拒绝：格式要求严格 40 位小写。
+    assert.throws(() => build(dir, ['--commit', 'abc123']), /必须是完整的 40 位小写十六进制/)
+    assert.throws(() => build(dir, ['--commit', 'A'.repeat(40)]), /必须是完整的 40 位小写十六进制/)
+    assert.throws(() => build(dir, ['--commit', 'z'.repeat(40)]), /必须是完整的 40 位小写十六进制/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('--commit 模式跳过脏检查：本地树和远端 commit 没有可比性', async () => {
+  const dir = await makeRepo()
+  try {
+    await writeFile(join(dir, 'scratch.txt'), 'dirty\n', 'utf8')
+    // 默认模式拒绝
+    assert.throws(() => build(dir), /工作区有未提交的改动/)
+    // --commit 模式放行（此时钉的是另一棵树，脏检查无从谈起）
+    build(dir, ['--commit', 'b'.repeat(40)])
+    assert.match(await readFile(join(dir, 'index.json'), 'utf8'), /bbbb/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('不认识的参数会报错而不是被静默忽略', async () => {
   const dir = await makeRepo()
   try {

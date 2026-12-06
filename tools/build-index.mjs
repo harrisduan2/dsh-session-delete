@@ -36,13 +36,23 @@ function gitRaw(args) {
 }
 
 function parseArgs(argv) {
-  const options = { out: join(ROOT, 'index.json'), repo: undefined }
+  const options = { out: join(ROOT, 'index.json'), repo: undefined, commit: undefined, at: undefined }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--out') options.out = resolve(argv[index += 1])
     else if (arg === '--repo') options.repo = argv[index += 1]
+    else if (arg === '--commit') options.commit = argv[index += 1]
+    else if (arg === '--at') options.at = argv[index += 1]
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('用法：node tools/build-index.mjs [--repo owner/name] [--out index.json]\n')
+      process.stdout.write(
+        '用法：node tools/build-index.mjs [--repo owner/name] [--out index.json]\n' +
+          '                              [--commit <40位sha>] [--at <unix秒>]\n' +
+          '\n' +
+          '  --commit  指定要钉住的 commit，而不是从本地 git 历史里取。\n' +
+          '            用于「网页上传」这类本地没有该 commit 的场景。\n' +
+          '  --at      与 --commit 搭配，指定该 commit 的时间（unix 秒）。\n' +
+          '            省略时用当前时间。\n',
+      )
       process.exit(0)
     } else throw new Error(`不认识的参数：${arg}`)
   }
@@ -68,21 +78,40 @@ const relativeOut = relative(ROOT, options.out).split(sep).join('/')
 
 let commit
 let committedAt
-try {
-  // 不能直接用 HEAD。
-  //
-  // index.json 是本脚本的产物，提交它本身就会移动 HEAD；如果索引钉 HEAD，
-  // 每提交一次索引就会让下一次生成的 SHA 变一次，永远追不上自己（死循环）。
-  // 而这个文件并不在 package.json 的 files 里，不属于插件内容。
-  //
-  // 所以取「最后一个改动了插件代码的 commit」：把输出文件从 pathspec 里排除掉。
-  // 这样无论提交多少次索引，只要代码没动，生成的索引就逐字节相同。
-  commit = options.commit ?? git(['log', '-1', '--format=%H', '--', '.', `:(exclude)${relativeOut}`])
-  committedAt = Number(git(['log', '-1', '--format=%ct', commit]))
-} catch {
-  throw new Error('当前目录还不是 git 仓库，或者还没有任何 commit。先 `git init && git add -A && git commit`。')
+if (options.commit !== undefined) {
+  // 外部指定的 commit：本地不需要有这个对象。
+  // 网页上传（把文件拖进 GitHub 网页）就是这种场景——commit 是 GitHub 侧生成的，
+  // 本地无从得知，只能上传完之后再回来填。
+  commit = options.commit
+  if (!/^[0-9a-f]{40}$/.test(commit)) {
+    throw new Error(`--commit 必须是完整的 40 位小写十六进制 SHA，收到：${commit}`)
+  }
+  committedAt = options.at === undefined ? Math.floor(Date.now() / 1000) : Number(options.at)
+  if (!Number.isSafeInteger(committedAt) || committedAt <= 0) {
+    throw new Error(`--at 必须是正整数（unix 秒），收到：${options.at}`)
+  }
+  // 让用户知道我们没法核对这个 SHA 对应哪棵树——网页上传后很容易贴错。
+  process.stderr.write(
+    `注意：--commit 跳过了本地校验，无法确认 ${commit} 是否真的包含这份 package.json。\n` +
+      '      上传后请用 `git ls-remote` 或网页核对一次。\n',
+  )
+} else {
+  try {
+    // 不能直接用 HEAD。
+    //
+    // index.json 是本脚本的产物，提交它本身就会移动 HEAD；如果索引钉 HEAD，
+    // 每提交一次索引就会让下一次生成的 SHA 变一次，永远追不上自己（死循环）。
+    // 而这个文件并不在 package.json 的 files 里，不属于插件内容。
+    //
+    // 所以取「最后一个改动了插件代码的 commit」：把输出文件从 pathspec 里排除掉。
+    // 这样无论提交多少次索引，只要代码没动，生成的索引就逐字节相同。
+    commit = git(['log', '-1', '--format=%H', '--', '.', `:(exclude)${relativeOut}`])
+    committedAt = Number(git(['log', '-1', '--format=%ct', commit]))
+  } catch {
+    throw new Error('当前目录还不是 git 仓库，或者还没有任何 commit。先 `git init && git add -A && git commit`。')
+  }
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`HEAD 不是完整的 40 位 SHA：${commit}`)
 }
-if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`HEAD 不是完整的 40 位 SHA：${commit}`)
 
 // 有未提交改动时，索引会指向一棵「和你本地看到的不一样」的树。这是最容易踩的坑，
 // 所以直接拒绝，而不是警告一句就放行。
@@ -92,12 +121,17 @@ if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`HEAD 不是完整的 40 位
 // 之后再提交 index.json 并不会改变插件代码树的 SHA。
 // git 的短状态格式是 `<XY> <path>`：XY 两列各一字符（可能为空格），随后一个空格，
 // 路径从第 4 个字符开始。所以这里必须用未 trim 的原始输出，按列宽切。
-const dirty = gitRaw(['status', '--porcelain'])
-  .split('\n')
-  .filter((line) => line !== '')
-  // 重命名条目形如 `R  old -> new`，两边都要看。
-  .filter((line) => !line.slice(3).split(' -> ').some((path) => path.trim() === relativeOut))
-  .join('\n')
+//
+// --commit 指向远端 commit 时（网页上传场景），本地这棵树和它没有可比性，
+// 脏检查也失去意义，直接跳过。
+const dirty = options.commit === undefined
+  ? gitRaw(['status', '--porcelain'])
+      .split('\n')
+      .filter((line) => line !== '')
+      // 重命名条目形如 `R  old -> new`，两边都要看。
+      .filter((line) => !line.slice(3).split(' -> ').some((path) => path.trim() === relativeOut))
+      .join('\n')
+  : ''
 if (dirty !== '') {
   throw new Error(`工作区有未提交的改动，先 commit 再生成索引：\n${dirty}`)
 }
