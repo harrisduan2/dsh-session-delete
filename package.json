@@ -1,0 +1,57 @@
+{
+  "name": "dsh-session-delete",
+  "version": "1.0.0",
+  "description": "DSH Web 插件：在侧边栏会话行提供「删除会话」（移入回收站 / 彻底删除 / 撤销恢复）",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "install.ps1",
+    "install.cmd",
+    "install.sh"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "author": "Chauvet.Duane",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChauvetDuane/dsh-session-delete.git"
+  },
+  "homepage": "https://github.com/ChauvetDuane/dsh-session-delete#readme",
+  "bugs": {
+    "url": "https://github.com/ChauvetDuane/dsh-session-delete/issues"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

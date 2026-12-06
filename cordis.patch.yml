@@ -1,0 +1,12 @@
+# dsh-session-delete 的 bundle patch。
+#
+# 本包被 profile 的 dsh.profile.bundles 引用后，这一层会在 profile 自身
+# cordis.patch.yml 之前应用，插入本插件的 Host 半侧 Loader 行。
+#
+# - id 必须等于包名：客户端模块系统用 Loader 行的 id 作为浏览器 bundle 的
+#   注册 id（window.__ModuleLoader__.load({ id })），两者不一致时页面会报
+#   "did not export the bootstrap module face"。
+# - 同一 id 出现在多个层里会互相覆盖，所以本文件只声明这一行。
+- insert:
+    - id: dsh-session-delete
+      name: dsh-session-delete
