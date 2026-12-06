@@ -102,9 +102,11 @@ if (dirty !== '') {
   throw new Error(`工作区有未提交的改动，先 commit 再生成索引：\n${dirty}`)
 }
 
+// 索引标题跟随 manifest.author，而不是写死：换账号 / 换机器重推时不需要改这里。
+const owner = manifest.author || repo.split('/')[0]
 const index = {
   format: 1,
-  title: { en: 'Chauvet.Duane DSH plugins', zh: 'Chauvet.Duane 的 DSH 插件' },
+  title: { en: `${owner} DSH plugins`, zh: `${owner} 的 DSH 插件` },
   description: {
     en: 'Self-hosted index for plugins published from this GitHub account.',
     zh: '本账号自建插件的索引源。',
