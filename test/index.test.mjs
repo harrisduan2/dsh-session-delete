@@ -63,7 +63,7 @@ test('生成的索引能被 DSH 自己的 format 1 解析器接受', async () =>
 
     const head = git(dir, ['rev-parse', 'HEAD']).trim()
     assert.equal(plugin.versions[0].source.type, 'git')
-    assert.equal(plugin.versions[0].source.commit, head, '索引必须钉住 HEAD 的完整 SHA')
+    assert.equal(plugin.versions[0].source.commit, head, '索引必须钉住代码 commit 的完整 SHA')
 
     const target = marketInstallTarget(plugin.name, plugin.versions[0])
     assert.match(target.spec, /^git\+https:\/\/github\.com\/ChauvetDuane\/dsh-session-delete\.git#[0-9a-f]{40}$/)
@@ -112,6 +112,26 @@ test('重复生成是幂等的：产物自己变脏不算脏', async () => {
   }
 })
 
+test('提交索引本身不会移动被钉住的 commit（防死循环）', async () => {
+  const dir = await makeRepo()
+  try {
+    build(dir)
+    const first = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8')).plugins[0].versions[0].source.commit
+    // 模拟正常发布流程：生成 → 提交索引 → 再生成。
+    git(dir, ['add', 'index.json'])
+    git(dir, ['commit', '-qm', 'chore: index'])
+    build(dir)
+    const second = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8')).plugins[0].versions[0].source.commit
+    // 索引钉的是「最后一次改代码的 commit」，提交 index.json 不该让它漂移，
+    // 否则每次发布都要多提交一轮，永远追不上自己。
+    assert.equal(second, first, '提交索引不应改变钉住的 commit')
+    // 而此时 HEAD 确实已经前进——正好证明没有钉 HEAD。
+    assert.notEqual(git(dir, ['rev-parse', 'HEAD']).trim(), first)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('新 commit 后重新生成会更新 SHA', async () => {
   const dir = await makeRepo()
   try {
@@ -123,7 +143,7 @@ test('新 commit 后重新生成会更新 SHA', async () => {
     build(dir)
     const after = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8')).plugins[0].versions[0].source.commit
     assert.notEqual(after, before)
-    assert.equal(after, git(dir, ['rev-parse', 'HEAD']).trim())
+    assert.equal(after, git(dir, ['rev-parse', 'HEAD']).trim(), '改代码后应钉住新的 HEAD')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
