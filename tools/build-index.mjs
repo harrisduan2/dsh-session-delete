@@ -36,13 +36,17 @@ function gitRaw(args) {
 }
 
 function parseArgs(argv) {
-  const options = { out: join(ROOT, 'index.json'), repo: undefined, commit: undefined, at: undefined }
+  const options = { out: join(ROOT, 'index.json'), repo: undefined, commit: undefined, at: undefined, remote: undefined }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--out') options.out = resolve(argv[index += 1])
     else if (arg === '--repo') options.repo = argv[index += 1]
     else if (arg === '--commit') options.commit = argv[index += 1]
     else if (arg === '--at') options.at = argv[index += 1]
+    // --remote 是开关，不带值：写成 `options.remote = argv[index += 1]`
+    // 会吞掉下一个参数（比如 --out），然后把它的值当成未知参数报错。
+    else if (arg === '--remote') options.remote = true
+    else if (arg === '--branch') options.branch = argv[index += 1]
     else if (arg === '--help' || arg === '-h') {
       process.stdout.write(
         '用法：node tools/build-index.mjs [--repo owner/name] [--out index.json]\n' +
@@ -51,7 +55,9 @@ function parseArgs(argv) {
           '  --commit  指定要钉住的 commit，而不是从本地 git 历史里取。\n' +
           '            用于「网页上传」这类本地没有该 commit 的场景。\n' +
           '  --at      与 --commit 搭配，指定该 commit 的时间（unix 秒）。\n' +
-          '            省略时用当前时间。\n',
+          '            省略时用当前时间。\n' +
+          '  --remote  从 GitHub 读 origin 分支的 HEAD 当作 commit（网页上传后用）。\n' +
+          '  --branch  与 --remote 搭配，默认 main。\n'
       )
       process.exit(0)
     } else throw new Error(`不认识的参数：${arg}`)
@@ -78,7 +84,30 @@ const relativeOut = relative(ROOT, options.out).split(sep).join('/')
 
 let commit
 let committedAt
-if (options.commit !== undefined) {
+if (options.remote !== undefined) {
+  // 网页上传后用这个：commit 是 GitHub 生成的，本地历史里没有，
+  // 但可以直接问 GitHub 要分支当前的 HEAD。
+  const branch = options.branch ?? 'main'
+  const api = `https://api.github.com/repos/${repo}/commits/${encodeURIComponent(branch)}`
+  let payload
+  try {
+    const response = await fetch(api, { headers: { accept: 'application/vnd.github+json' } })
+    if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
+    payload = await response.json()
+  } catch (error) {
+    throw new Error(
+      `读不到 ${repo}@${branch} 的 HEAD：${error instanceof Error ? error.message : String(error)}\n` +
+        '       仓库要已推送、且是公开的（GitHub API 未认证时读不到私有仓库）。',
+    )
+  }
+  commit = payload?.sha
+  if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit)) {
+    throw new Error(`GitHub 返回的 sha 不合法：${String(commit)}`)
+  }
+  const stamp = Date.parse(payload?.commit?.committer?.date ?? '')
+  committedAt = Number.isFinite(stamp) ? Math.floor(stamp / 1000) : Math.floor(Date.now() / 1000)
+  process.stderr.write(`从 GitHub 读到 ${repo}@${branch} = ${commit}\n`)
+} else if (options.commit !== undefined) {
   // 外部指定的 commit：本地不需要有这个对象。
   // 网页上传（把文件拖进 GitHub 网页）就是这种场景——commit 是 GitHub 侧生成的，
   // 本地无从得知，只能上传完之后再回来填。
@@ -124,7 +153,7 @@ if (options.commit !== undefined) {
 //
 // --commit 指向远端 commit 时（网页上传场景），本地这棵树和它没有可比性，
 // 脏检查也失去意义，直接跳过。
-const dirty = options.commit === undefined
+const dirty = options.commit === undefined && options.remote === undefined
   ? gitRaw(['status', '--porcelain'])
       .split('\n')
       .filter((line) => line !== '')

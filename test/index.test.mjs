@@ -220,6 +220,34 @@ test('--commit 模式跳过脏检查：本地树和远端 commit 没有可比性
   }
 })
 
+test('--remote 是不带值的开关，不会吞掉后面的参数', async () => {
+  const dir = await makeRepo()
+  try {
+    // 回归测试：之前把 --remote 写成消费下一个参数，`--remote --out x.json`
+    // 会把 `--out` 吃掉，然后拿 `x.json` 当未知参数报错。
+    // 这里用一个必然 404 的仓库名，只要报错是「读不到 … 的 HEAD」就说明解析正确。
+    assert.throws(
+      () => build(dir, ['--repo', 'nobody/nonexistent-repo-xyz', '--remote', '--out', 'other.json']),
+      /读不到 .* 的 HEAD/,
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('--remote 在仓库不存在时给的是人话，不是堆栈', async () => {
+  const dir = await makeRepo()
+  try {
+    assert.throws(
+      () => build(dir, ['--repo', 'nobody/nonexistent-repo-xyz', '--remote']),
+      (error) => /读不到 .*nobody\/nonexistent-repo-xyz@main 的 HEAD/.test(error.message) &&
+        /公开/.test(error.message),
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('不认识的参数会报错而不是被静默忽略', async () => {
   const dir = await makeRepo()
   try {
