@@ -96,6 +96,8 @@ git 二进制，所以要自己装：
 
 ### 发新版本（维护者）
 
+**方式一：本地 git（推荐）**
+
 ```bash
 # 1. 改代码，提交
 git add -A && git commit -m "feat: ..."
@@ -108,6 +110,34 @@ node tools/build-index.mjs
 # 4. 提交索引并推送
 git add index.json && git commit -m "chore: 生成索引" && git push
 ```
+
+**方式二：GitHub 网页上传（不用装 git 客户端）**
+
+把文件拖进 GitHub 网页提交，GitHub 会在服务端生成 commit，本地拿不到那个 SHA。
+流程反过来走：**先上传，再从 GitHub 读回 SHA。**
+
+```bash
+# 1. 网页上传 / 网页编辑，提交到 main
+
+# 2. 一条命令：从 GitHub 读 main 的 HEAD，生成 index.json
+node tools/build-index.mjs --repo <你的用户名>/dsh-session-delete --remote
+
+# 3. 把生成的 index.json 也用网页上传提交（覆盖旧的那个）
+```
+
+`--remote` 走 GitHub 公开 API 读分支当前 HEAD（无需 token，但仓库必须是公开的）。
+它输出的 commit 就是可以钉的那个 SHA；`publishTimestamp` 也用 GitHub 上该
+commit 的时间，不会因为你在本地什么时候跑而漂移。
+
+也可以手动指定，跳过 API：
+
+```bash
+node tools/build-index.mjs --repo owner/name \
+  --commit <40位SHA> --at <unix秒>
+```
+
+`--commit` 会跳过本地校验（脚本没法确认那个 SHA 真包含这份 `package.json`），
+所以会打印一行提醒——上传后自己核对一次 SHA 对不对。
 
 `tools/build-index.mjs` 会拒绝在**工作区不干净**时生成——否则索引会指向一棵
 和你本地看到的不一样的树。它也会自动把 `index.json` 自己排除在外，所以
