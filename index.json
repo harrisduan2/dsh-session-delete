@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Chauvet.Duane DSH plugins",
+    "zh": "Chauvet.Duane 的 DSH 插件"
+  },
+  "description": {
+    "en": "Self-hosted index for plugins published from this GitHub account.",
+    "zh": "本账号自建插件的索引源。"
+  },
+  "metadata": {
+    "categories": {
+      "session-management": {
+        "title": {
+          "en": "Session management",
+          "zh": "会话管理"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-session-delete",
+      "title": {
+        "en": "Session Delete & Bulk Manage",
+        "zh": "会话删除与批量管理"
+      },
+      "description": {
+        "en": "Delete sessions into a recycle bin with undo, plus a bulk panel to archive, unarchive or delete many sessions at once.",
+        "zh": "删除会话进回收站、可撤销恢复；另有批量面板，一次对多个会话归档 / 取消归档 / 删除。"
+      },
+      "author": "Chauvet.Duane",
+      "homepage": "https://github.com/ChauvetDuane/dsh-session-delete#readme",
+      "repository": {
+        "url": "https://github.com/ChauvetDuane/dsh-session-delete"
+      },
+      "metadata": {
+        "category": "session-management",
+        "keywords": [
+          "session",
+          "delete",
+          "trash",
+          "archive",
+          "batch",
+          "recycle-bin"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796576657,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChauvetDuane/dsh-session-delete",
+            "commit": "cb186d5056b7b3ea6e46cf51a62724e6b7ddc6de"
+          },
+          "engines": {}
+        }
+      ]
+    }
+  ]
+}
