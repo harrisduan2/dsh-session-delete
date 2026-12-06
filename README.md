@@ -55,7 +55,67 @@ Windows / macOS / Linux 都可以用。这不是「理论上能跑」——Windo
 
 原始错误码仍保留在响应的 `error.details.errno` 里，方便排查。
 
-## 安装
+## 通过自定义索引源安装（推荐：多机、macOS + Windows 通用）
+
+本仓库自带一份 **format 1 插件索引** `index.json`，可以把它当作自建插件市场的索引源。
+装一次索引源之后，每台机器都在 DSH 的图形界面里点几下就能安装，不用再跑脚本、
+不用 clone 仓库。
+
+### 一次性配置（每台机器做一次）
+
+1. 打开 **设置 → 插件 → 实验性 → 自定义插件索引**。
+2. 点「发现 → 添加索引源」，填本仓库 `index.json` 的 raw 地址：
+
+   ```
+   https://raw.githubusercontent.com/ChauvetDuane/dsh-session-delete/main/index.json
+   ```
+
+3. 回到插件面板，在来源里选中这个索引，就能看到「会话删除与批量管理」，
+   点安装即可。
+
+**前置条件：目标机器必须装有 git。** 索引里这个插件的来源是 `git`（钉住一个
+commit 的完整 SHA），DSH 通过 `git+https://…#<sha>` 拉取。DSH 桌面版**不内置**
+git 二进制，所以要自己装：
+
+- **Windows**：[Git for Windows](https://git-scm.com/download/win)，安装时保持
+  「Git from the command line」默认选项，装完开个新终端跑 `git --version` 确认。
+- **macOS**：`xcode-select --install`（或 `brew install git`）。
+
+没有 git 时安装会报 `prepare`/`spawn git ENOENT` 一类的错误。
+
+### 为什么钉 commit 而不是分支
+
+索引里每个版本都写死一个 40 位 commit SHA。这样：
+
+- 同一个索引在任何机器上装出来的代码**逐字节一致**，不会因为别人推了新提交
+  就悄悄变样；
+- 供应链上少一个可变点——分支可以被人强推改写，commit SHA 不能。
+
+拉取的是 `git+https`（公开仓库，无需凭据）。仓库若是私有的，这条路径就不适用，
+需要改用带凭据的方式或本地 `link:` 安装。
+
+### 发新版本（维护者）
+
+```bash
+# 1. 改代码，提交
+git add -A && git commit -m "feat: ..."
+
+# 2. 提升 package.json 里的 version（索引按这个字段展示版本号）
+
+# 3. 重新生成索引：钉住「最后一个改动了插件代码的 commit」
+node tools/build-index.mjs
+
+# 4. 提交索引并推送
+git add index.json && git commit -m "chore: 生成索引" && git push
+```
+
+`tools/build-index.mjs` 会拒绝在**工作区不干净**时生成——否则索引会指向一棵
+和你本地看到的不一样的树。它也会自动把 `index.json` 自己排除在外，所以
+「生成 → 提交索引 → 再生成」不会让钉住的 commit 每轮漂移一次。
+
+---
+
+## 安装（本地目录 / 离线）
 
 **Windows**：双击 `install.cmd`（或 `powershell -ExecutionPolicy Bypass -File install.ps1`）。
 
