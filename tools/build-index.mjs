@@ -64,11 +64,21 @@ if (repo === undefined) {
   throw new Error('推断不出 GitHub 仓库名：请给 package.json 加 repository.url，或用 --repo owner/name 指定。')
 }
 
+const relativeOut = relative(ROOT, options.out).split(sep).join('/')
+
 let commit
 let committedAt
 try {
-  commit = git(['rev-parse', 'HEAD'])
-  committedAt = Number(git(['log', '-1', '--format=%ct']))
+  // 不能直接用 HEAD。
+  //
+  // index.json 是本脚本的产物，提交它本身就会移动 HEAD；如果索引钉 HEAD，
+  // 每提交一次索引就会让下一次生成的 SHA 变一次，永远追不上自己（死循环）。
+  // 而这个文件并不在 package.json 的 files 里，不属于插件内容。
+  //
+  // 所以取「最后一个改动了插件代码的 commit」：把输出文件从 pathspec 里排除掉。
+  // 这样无论提交多少次索引，只要代码没动，生成的索引就逐字节相同。
+  commit = options.commit ?? git(['log', '-1', '--format=%H', '--', '.', `:(exclude)${relativeOut}`])
+  committedAt = Number(git(['log', '-1', '--format=%ct', commit]))
 } catch {
   throw new Error('当前目录还不是 git 仓库，或者还没有任何 commit。先 `git init && git add -A && git commit`。')
 }
@@ -82,7 +92,6 @@ if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`HEAD 不是完整的 40 位
 // 之后再提交 index.json 并不会改变插件代码树的 SHA。
 // git 的短状态格式是 `<XY> <path>`：XY 两列各一字符（可能为空格），随后一个空格，
 // 路径从第 4 个字符开始。所以这里必须用未 trim 的原始输出，按列宽切。
-const relativeOut = relative(ROOT, options.out).split(sep).join('/')
 const dirty = gitRaw(['status', '--porcelain'])
   .split('\n')
   .filter((line) => line !== '')
