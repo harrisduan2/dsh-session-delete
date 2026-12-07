@@ -27,7 +27,7 @@ fi
 REPO="dsh-session-delete"
 SLUG="$OWNER/$REPO"
 
-echo "==> 改写 package.json 与索引里的仓库地址为 $SLUG"
+echo "==> 把 package.json 和 README.md 里的占位符换成 $SLUG"
 node - "$SLUG" <<'NODE'
 const { readFileSync, writeFileSync } = require('node:fs')
 const slug = process.argv[2]
@@ -38,6 +38,14 @@ pkg.homepage = `https://github.com/${slug}#readme`
 pkg.bugs = { url: `https://github.com/${slug}/issues` }
 writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`)
 console.log('   package.json ->', slug)
+
+// README 里的索引地址也是占位符，一起换掉，否则文档教别人填一个不存在的地址。
+const readme = 'README.md'
+const text = readFileSync(readme, 'utf8')
+if (text.includes('__GITHUB_USER__')) {
+  writeFileSync(readme, text.split('__GITHUB_USER__').join(slug.split('/')[0]))
+  console.log('   README.md    ->', slug.split('/')[0])
+}
 NODE
 
 echo "==> 提交地址变更"
