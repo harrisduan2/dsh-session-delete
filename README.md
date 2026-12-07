@@ -67,7 +67,7 @@ Windows / macOS / Linux 都可以用。这不是「理论上能跑」——Windo
 2. 点「发现 → 添加索引源」，填本仓库 `index.json` 的 raw 地址：
 
    ```
-   https://raw.githubusercontent.com/ChauvetDuane/dsh-session-delete/main/index.json
+   https://raw.githubusercontent.com/__GITHUB_USER__/dsh-session-delete/main/index.json
    ```
 
 3. 回到插件面板，在来源里选中这个索引，就能看到「会话删除与批量管理」，
