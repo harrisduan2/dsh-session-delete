@@ -35,11 +35,11 @@
   "author": "Chauvet.Duane",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/__GITHUB_USER__/dsh-session-delete.git"
+    "url": "git+https://github.com/harrisduan2/dsh-session-delete.git"
   },
-  "homepage": "https://github.com/__GITHUB_USER__/dsh-session-delete#readme",
+  "homepage": "https://github.com/harrisduan2/dsh-session-delete#readme",
   "bugs": {
-    "url": "https://github.com/__GITHUB_USER__/dsh-session-delete/issues"
+    "url": "https://github.com/harrisduan2/dsh-session-delete/issues"
   },
   "dsh": {
     "manifestVersion": 1,
