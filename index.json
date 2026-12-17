@@ -32,9 +32,9 @@
         "zh": "删除会话进回收站、可撤销恢复；另有批量面板，一次对多个会话归档 / 取消归档 / 删除。"
       },
       "author": "Chauvet.Duane",
-      "homepage": "https://github.com/__GITHUB_USER__/dsh-session-delete#readme",
+      "homepage": "https://github.com/harrisduan2/dsh-session-delete#readme",
       "repository": {
-        "url": "https://github.com/__GITHUB_USER__/dsh-session-delete"
+        "url": "https://github.com/harrisduan2/dsh-session-delete"
       },
       "metadata": {
         "category": "session-management",
@@ -52,11 +52,11 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1796607998,
+          "publishTimestamp": 1797486357,
           "source": {
             "type": "git",
-            "url": "https://github.com/__GITHUB_USER__/dsh-session-delete",
-            "commit": "2910b73b6a3304e14604fe9a79c32f019c8e166b"
+            "url": "https://github.com/harrisduan2/dsh-session-delete",
+            "commit": "e20cadd0476afe93a52cb0692cb4bac79bac36e6"
           },
           "engines": {}
         }
