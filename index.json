@@ -1,8 +1,8 @@
 {
   "format": 1,
   "title": {
-    "en": "Chauvet.Duane DSH plugins",
-    "zh": "Chauvet.Duane 的 DSH 插件"
+    "en": "harrisduan2 DSH plugins",
+    "zh": "harrisduan2 的 DSH 插件"
   },
   "description": {
     "en": "Self-hosted index for plugins published from this GitHub account.",
@@ -31,7 +31,7 @@
         "en": "Delete sessions into a recycle bin with undo, plus a bulk panel to archive, unarchive or delete many sessions at once.",
         "zh": "删除会话进回收站、可撤销恢复；另有批量面板，一次对多个会话归档 / 取消归档 / 删除。"
       },
-      "author": "Chauvet.Duane",
+      "author": "harrisduan2",
       "homepage": "https://github.com/harrisduan2/dsh-session-delete#readme",
       "repository": {
         "url": "https://github.com/harrisduan2/dsh-session-delete"
@@ -52,11 +52,11 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1797486357,
+          "publishTimestamp": 1797490341,
           "source": {
             "type": "git",
             "url": "https://github.com/harrisduan2/dsh-session-delete",
-            "commit": "e20cadd0476afe93a52cb0692cb4bac79bac36e6"
+            "commit": "76caabfe0a41bcd08173e5deb0c7c29aac46f32d"
           },
           "engines": {}
         }
