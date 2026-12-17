@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /**
  * 这些测试在一个临时 git 仓库里跑真实的 `build-index.mjs`。
@@ -12,15 +14,47 @@ import test from 'node:test'
  * 工作区脏没脏、短状态格式怎么切。这些只有真的 git 才能验。
  */
 
-const SOURCE = new URL('../tools/build-index.mjs', import.meta.url).pathname
-const PARSER = '/Users/Chauvet.Duane/.npm/_npx/1e7f6d9597241db0/node_modules/@deepseek-ai/dsh-plugin-market-index/lib/index.js'
+const SOURCE = fileURLToPath(new URL('../tools/build-index.mjs', import.meta.url))
+const PARSER_PACKAGE = '@deepseek-ai/dsh-plugin-market-index'
+
+/**
+ * 找到本机 DSH 自带的 format 1 解析器。
+ *
+ * 不把任何机器上的绝对路径写进仓库：优先用 DSH_PLUGIN_MARKET_INDEX 指定，
+ * 其次本仓库 node_modules，最后找 npm 的 npx 缓存。都没有就跳过解析器测试。
+ */
+function findParserEntry() {
+  if (process.env.DSH_PLUGIN_MARKET_INDEX) {
+    return existsSync(process.env.DSH_PLUGIN_MARKET_INDEX) ? process.env.DSH_PLUGIN_MARKET_INDEX : undefined
+  }
+
+  const candidates = [
+    fileURLToPath(new URL(`../node_modules/${PARSER_PACKAGE}/lib/index.js`, import.meta.url)),
+  ]
+  const npxRoot = join(homedir(), '.npm', '_npx')
+  if (existsSync(npxRoot)) {
+    for (const entry of readdirSync(npxRoot)) {
+      candidates.push(join(npxRoot, entry, 'node_modules', PARSER_PACKAGE, 'lib/index.js'))
+    }
+  }
+  return candidates.find((candidate) => existsSync(candidate))
+}
+
+async function loadParser(t) {
+  const entry = findParserEntry()
+  if (!entry) {
+    t.skip(`未找到 ${PARSER_PACKAGE}；可设置 DSH_PLUGIN_MARKET_INDEX 指向它的 lib/index.js`)
+    return undefined
+  }
+  return import(pathToFileURL(entry).href)
+}
 
 const MANIFEST = {
   name: 'dsh-session-delete',
   version: '1.0.0',
-  author: 'Chauvet.Duane',
-  homepage: 'https://github.com/ChauvetDuane/dsh-session-delete#readme',
-  repository: { type: 'git', url: 'git+https://github.com/ChauvetDuane/dsh-session-delete.git' },
+  author: 'harrisduan2',
+  homepage: 'https://github.com/harrisduan2/dsh-session-delete#readme',
+  repository: { type: 'git', url: 'git+https://github.com/harrisduan2/dsh-session-delete.git' },
 }
 
 function git(cwd, args, options = {}) {
@@ -47,11 +81,13 @@ function build(dir, args = []) {
   return execFileSync(process.execPath, [join(dir, 'tools', 'build-index.mjs'), ...args], { cwd: dir, encoding: 'utf8' })
 }
 
-test('生成的索引能被 DSH 自己的 format 1 解析器接受', async () => {
+test('生成的索引能被 DSH 自己的 format 1 解析器接受', async (t) => {
   const dir = await makeRepo()
   try {
     build(dir)
-    const { parseMarketIndex, marketInstallTarget } = await import(PARSER)
+    const parser = await loadParser(t)
+    if (!parser) return
+    const { parseMarketIndex, marketInstallTarget } = parser
     const text = await readFile(join(dir, 'index.json'), 'utf8')
     const index = parseMarketIndex(JSON.parse(text), 'https://example.com/index.json')
 
@@ -66,7 +102,7 @@ test('生成的索引能被 DSH 自己的 format 1 解析器接受', async () =>
     assert.equal(plugin.versions[0].source.commit, head, '索引必须钉住代码 commit 的完整 SHA')
 
     const target = marketInstallTarget(plugin.name, plugin.versions[0])
-    assert.match(target.spec, /^git\+https:\/\/github\.com\/ChauvetDuane\/dsh-session-delete\.git#[0-9a-f]{40}$/)
+    assert.match(target.spec, /^git\+https:\/\/github\.com\/harrisduan2\/dsh-session-delete\.git#[0-9a-f]{40}$/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -175,9 +211,11 @@ test('--repo 覆盖仓库名：仓库还没建时也能先生成', async () => {
   }
 })
 
-test('--commit 允许钉住本地不存在的 commit（网页上传场景）', async () => {
+test('--commit 允许钉住本地不存在的 commit（网页上传场景）', async (t) => {
   const dir = await makeRepo()
   try {
+    const parser = await loadParser(t)
+    if (!parser) return
     // 一个本地绝对没有的 SHA，模拟「GitHub 网页上传后才知道」的情况。
     const remote = 'a'.repeat(40)
     build(dir, ['--commit', remote, '--at', '1700000000'])
@@ -186,7 +224,7 @@ test('--commit 允许钉住本地不存在的 commit（网页上传场景）', a
     assert.equal(version.publishTimestamp, 1700000000)
 
     // 产物仍然要能过真实解析器。
-    const { parseMarketIndex, marketInstallTarget } = await import(PARSER)
+    const { parseMarketIndex, marketInstallTarget } = parser
     const index = parseMarketIndex(JSON.parse(await readFile(join(dir, 'index.json'), 'utf8')), 'https://e/x.json')
     assert.match(marketInstallTarget(index.plugins[0].name, index.plugins[0].versions[0]).spec, new RegExp(`#${remote}$`))
   } finally {
