@@ -52,11 +52,11 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1797490341,
+          "publishTimestamp": 1797492663,
           "source": {
             "type": "git",
             "url": "https://github.com/harrisduan2/dsh-session-delete",
-            "commit": "76caabfe0a41bcd08173e5deb0c7c29aac46f32d"
+            "commit": "7dcdf346ef5c99dbef2194de91ea63936ede4695"
           },
           "engines": {}
         }
